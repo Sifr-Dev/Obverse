@@ -4,3 +4,9 @@ pub fn count_words(text: &str) -> usize {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    #[test]
+    fn counts_words() {
+        assert_eq!(count_words("a b  c"), 3);
+    }
+}
