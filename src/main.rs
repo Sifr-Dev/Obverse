@@ -1,4 +1,5 @@
 // Obverse prototype entry point (the determinism toolkit).
+// prototype entry point for Obverse
 mod words;
 
 fn greet(name: &str) -> String {
