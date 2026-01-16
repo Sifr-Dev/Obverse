@@ -1,0 +1,32 @@
+[package]
+name = "obverse"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+authors = ["Mohamed Salahi <264395179+mohamedsalahi@users.noreply.github.com>"]
+description = "Linux-first build-script cache-contract verifier for Cargo"
+repository = "https://github.com/Sifr-Dev/Obverse"
+documentation = "https://github.com/Sifr-Dev/Obverse/blob/main/docs/DESIGN.md"
+keywords = ["cargo", "build-script", "ptrace", "reproducibility", "linux"]
+categories = ["development-tools", "development-tools::build-utils"]
+readme = "README.md"
+exclude = ["fixtures/**", "reports/**"]
+
+[dependencies]
+libc = "^0.2.180"
+serde = { version = "^1.0.228", features = ["derive"] }
+serde_json = "^1.0.149"
+sha2 = "0.10"
+clap = { version = "^4.5.54", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "^1.0.149"
+
+[[bin]]
+name = "obverse"
+path = "src/main.rs"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
