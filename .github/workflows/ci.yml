@@ -1,0 +1,54 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  RUST_BACKTRACE: 1
+
+jobs:
+  test:
+    name: build, lint, unit and live fixtures
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Host capability check
+        run: |
+          uname -a
+          cat /proc/sys/kernel/yama/ptrace_scope
+          cc --version | head -1
+
+      - name: Format
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Unit tests
+        run: cargo test --locked --lib -- --test-threads=1
+
+      - name: Live fixture and regression suite
+        run: cargo test --locked --test fixtures --test regressions --test determinism --test privacy -- --test-threads=1
+
+      - name: Build the CLI explicitly
+        run: cargo build --locked
+
+      - name: 100-changing / 100-neutral mutation matrix
+        run: python3 scripts/mutation-matrix.py
+
+      - name: Package check
+        run: cargo package --locked --allow-dirty --no-verify
