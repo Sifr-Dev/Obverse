@@ -65,13 +65,11 @@ fn trim_cr(line: &str) -> &str {
 }
 
 fn excerpt(line: &str) -> String {
-    let mut s: String = line.chars().take(120).map(|c| {
-        if c.is_control() {
-            ' '
-        } else {
-            c
-        }
-    }).collect();
+    let mut s: String = line
+        .chars()
+        .take(120)
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
     if line.chars().count() > 120 {
         s.push('…');
     }
@@ -170,8 +168,20 @@ mod tests {
     fn parses_both_spellings() {
         let p = parse(b"cargo::rerun-if-changed=a.txt\ncargo:rerun-if-env-changed=CC\n");
         assert_eq!(p.rules.len(), 2);
-        assert_eq!(p.rules[0], Rule::Path { value: "a.txt".into(), legacy: false });
-        assert_eq!(p.rules[1], Rule::Env { value: "CC".into(), legacy: true });
+        assert_eq!(
+            p.rules[0],
+            Rule::Path {
+                value: "a.txt".into(),
+                legacy: false
+            }
+        );
+        assert_eq!(
+            p.rules[1],
+            Rule::Env {
+                value: "CC".into(),
+                legacy: true
+            }
+        );
         assert!(p.malformed.is_empty());
     }
 

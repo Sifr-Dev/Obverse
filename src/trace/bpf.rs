@@ -199,14 +199,8 @@ mod tests {
         // All jumps stay inside the program.
         for (i, f) in p.iter().enumerate() {
             if f.code == CALL {
-                assert!(
-                    i + 1 + f.jt as usize <= p.len(),
-                    "jt out of range at {i}"
-                );
-                assert!(
-                    i + 1 + f.jf as usize <= p.len(),
-                    "jf out of range at {i}"
-                );
+                assert!(i + 1 + f.jt as usize <= p.len(), "jt out of range at {i}");
+                assert!(i + 1 + f.jf as usize <= p.len(), "jf out of range at {i}");
             }
         }
         assert_eq!(

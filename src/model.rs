@@ -240,11 +240,7 @@ impl Aggregator {
         };
 
         if bucket.len() >= self.max_paths_per_package {
-            if !self
-                .invalidations
-                .iter()
-                .any(|i| i == "distinct-path-cap")
-            {
+            if !self.invalidations.iter().any(|i| i == "distinct-path-cap") {
                 self.invalidations.push("distinct-path-cap".to_string());
             }
             return false;
@@ -268,13 +264,7 @@ impl Aggregator {
         true
     }
 
-    pub fn observe_env(
-        &mut self,
-        key: PackageKey,
-        name: &str,
-        presence: Presence,
-        secure: bool,
-    ) {
+    pub fn observe_env(&mut self, key: PackageKey, name: &str, presence: Presence, secure: bool) {
         let list = self.env_only.entry(key).or_default();
         if list.len() >= self.max_env_per_package {
             if !self.invalidations.iter().any(|i| i == "env-name-cap") {
@@ -391,11 +381,8 @@ impl Aggregator {
                     pkg.name = key.display_name().to_string();
                 }
                 // Stable, content-derived ordering.
-                pkg.inputs.sort_by(|a, b| {
-                    a.path
-                        .cmp(&b.path)
-                        .then_with(|| a.kind.cmp(&b.kind))
-                });
+                pkg.inputs
+                    .sort_by(|a, b| a.path.cmp(&b.path).then_with(|| a.kind.cmp(&b.kind)));
                 pkg.outputs.sort_by(|a, b| a.path.cmp(&b.path));
                 pkg.env.sort_by(|a, b| a.name.cmp(&b.name));
                 pkg.children.sort_by(|a, b| a.name.cmp(&b.name));
@@ -409,7 +396,6 @@ impl Aggregator {
         });
         out
     }
-
 }
 
 #[cfg(test)]
@@ -423,8 +409,18 @@ mod tests {
     #[test]
     fn dedupes_and_merges_presence() {
         let mut agg = Aggregator::new(16);
-        agg.observe_path(key("a"), Kind::Read, Path::new("/w/a/in.txt"), Presence::Absent);
-        agg.observe_path(key("a"), Kind::Read, Path::new("/w/a/in.txt"), Presence::Present);
+        agg.observe_path(
+            key("a"),
+            Kind::Read,
+            Path::new("/w/a/in.txt"),
+            Presence::Absent,
+        );
+        agg.observe_path(
+            key("a"),
+            Kind::Read,
+            Path::new("/w/a/in.txt"),
+            Presence::Present,
+        );
         let pkgs = agg.finish();
         assert_eq!(pkgs.len(), 1);
         assert_eq!(pkgs[0].inputs.len(), 1);
@@ -450,7 +446,12 @@ mod tests {
     #[test]
     fn writes_go_to_outputs_not_inputs() {
         let mut agg = Aggregator::new(16);
-        agg.observe_path(key("a"), Kind::Write, Path::new("/w/a/out"), Presence::Present);
+        agg.observe_path(
+            key("a"),
+            Kind::Write,
+            Path::new("/w/a/out"),
+            Presence::Present,
+        );
         let pkgs = agg.finish();
         assert!(pkgs[0].inputs.is_empty());
         assert_eq!(pkgs[0].outputs.len(), 1);

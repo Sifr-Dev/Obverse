@@ -140,11 +140,7 @@ pub fn assemble(input: AssembleInput<'_>) -> TraceReport {
         .iter()
         .map(|p| (p.inputs.len() + p.outputs.len()) as u64)
         .sum();
-    let env_names = input
-        .packages
-        .iter()
-        .map(|p| p.env.len() as u64)
-        .sum();
+    let env_names = input.packages.iter().map(|p| p.env.len() as u64).sum();
     let dropped = stats.dropped.load(Ordering::Relaxed);
     let mut invalidations = input.invalidations;
     if dropped > 0 && !invalidations.iter().any(|i| i == "dropped-events") {
@@ -186,8 +182,8 @@ pub fn assemble(input: AssembleInput<'_>) -> TraceReport {
         packages: input.packages,
         digest: String::new(),
     };
-    report.trace.complete = report.trace.invalidations.is_empty()
-        && report.trace.counters.dropped == 0;
+    report.trace.complete =
+        report.trace.invalidations.is_empty() && report.trace.counters.dropped == 0;
     report.digest = digest_of(&report);
     report
 }
