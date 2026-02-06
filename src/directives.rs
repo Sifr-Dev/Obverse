@@ -44,8 +44,10 @@ pub struct ParsedOutput {
 /// Locate the saved build-script output inside a Cargo build-script directory.
 ///
 /// Cargo has used two layouts:
+///
 ///   * `build/<pkg>-<hash>/output`             (long-standing)
 ///   * `build/<pkg>/<hash>/run/stdout`         (current)
+///
 /// Both are the exact bytes the build script wrote to stdout.
 pub fn locate_output(build_dir: &std::path::Path) -> Option<std::path::PathBuf> {
     let legacy = build_dir.join("output");

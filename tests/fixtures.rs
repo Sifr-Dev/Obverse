@@ -404,7 +404,7 @@ fn pkg<'a>(report: &'a Value, name: &str) -> &'a Value {
         .unwrap_or_else(|| panic!("package {name} missing from report"))
 }
 
-fn all_inputs<'a>(report: &'a Value) -> Vec<(&'a str, &'a str, &'a str)> {
+fn all_inputs(report: &Value) -> Vec<(&str, &str, &str)> {
     // (package, path, kind)
     let mut out = Vec::new();
     for p in report["packages"].as_array().unwrap() {
