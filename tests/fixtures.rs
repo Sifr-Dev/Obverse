@@ -63,12 +63,18 @@ const CASES: &[Case] = &[
     Case {
         dir: "fixtures/cases/read_uncovered",
         packages: &["read-uncovered"],
-        expect: &[Expect::Path("data/input.txt", "read"), Expect::MissingAtLeast(1)],
+        expect: &[
+            Expect::Path("data/input.txt", "read"),
+            Expect::MissingAtLeast(1),
+        ],
     },
     Case {
         dir: "fixtures/cases/probe_missing",
         packages: &["probe-missing"],
-        expect: &[Expect::Path("data/optional.flag", "probe"), Expect::MissingAtLeast(1)],
+        expect: &[
+            Expect::Path("data/optional.flag", "probe"),
+            Expect::MissingAtLeast(1),
+        ],
     },
     Case {
         dir: "fixtures/cases/probe_present",
@@ -86,7 +92,10 @@ const CASES: &[Case] = &[
     Case {
         dir: "fixtures/cases/dir_enumerate_uncovered",
         packages: &["dir-enumerate-uncovered"],
-        expect: &[Expect::Path("assets", "enumerate"), Expect::MissingAtLeast(1)],
+        expect: &[
+            Expect::Path("assets", "enumerate"),
+            Expect::MissingAtLeast(1),
+        ],
     },
     Case {
         dir: "fixtures/cases/symlink_file",
@@ -179,7 +188,10 @@ const CASES: &[Case] = &[
     Case {
         dir: "fixtures/cases/excess_rule",
         packages: &["excess-rule"],
-        expect: &[Expect::Path("data/read.txt", "read"), Expect::NotPath("data/never-read.txt")],
+        expect: &[
+            Expect::Path("data/read.txt", "read"),
+            Expect::NotPath("data/never-read.txt"),
+        ],
     },
     Case {
         dir: "fixtures/cases/broken_rule",
@@ -242,7 +254,10 @@ const CASES: &[Case] = &[
     Case {
         dir: "fixtures/cases/helper_env",
         packages: &["helper-env"],
-        expect: &[Expect::Child("sh"), Expect::Env("OBVERSE_FIXTURE_PRESENT", true)],
+        expect: &[
+            Expect::Child("sh"),
+            Expect::Env("OBVERSE_FIXTURE_PRESENT", true),
+        ],
     },
     Case {
         dir: "fixtures/cases/walk_dir",
@@ -434,20 +449,18 @@ fn fixtures_observe_the_expected_world() {
                     }
                 }
                 Expect::NotPath(suffix) => {
-                    if all_inputs(&report).iter().any(|(_, p, _)| p.ends_with(suffix)) {
+                    if all_inputs(&report)
+                        .iter()
+                        .any(|(_, p, _)| p.ends_with(suffix))
+                    {
                         note(format!("unexpected observation of *{suffix}"));
                     }
                 }
                 Expect::PkgPath(name, suffix, kind) => {
                     let p = pkg(&report, name);
-                    let found = p["inputs"]
-                        .as_array()
-                        .unwrap_or(&vec![])
-                        .iter()
-                        .any(|i| {
-                            i["path"].as_str().unwrap_or("").ends_with(suffix)
-                                && i["kind"] == *kind
-                        });
+                    let found = p["inputs"].as_array().unwrap_or(&vec![]).iter().any(|i| {
+                        i["path"].as_str().unwrap_or("").ends_with(suffix) && i["kind"] == *kind
+                    });
                     if !found {
                         note(format!("{name} did not observe {kind} of *{suffix}"));
                     }
@@ -458,8 +471,10 @@ fn fixtures_observe_the_expected_world() {
                         .unwrap()
                         .iter()
                         .flat_map(|p| p["env"].as_array().cloned().unwrap_or_default())
-                        .any(|e| e["name"] == *name
-                            && e["presence"] == if *present { "present" } else { "absent" });
+                        .any(|e| {
+                            e["name"] == *name
+                                && e["presence"] == if *present { "present" } else { "absent" }
+                        });
                     if !found {
                         note(format!("env {name} not observed as present={present}"));
                     }
@@ -483,7 +498,9 @@ fn fixtures_observe_the_expected_world() {
                 Expect::MissingExactly(n) => {
                     let missing = count_missing(&report, case);
                     if missing != *n {
-                        note(format!("expected exactly {n} uncovered inputs, saw {missing}"));
+                        note(format!(
+                            "expected exactly {n} uncovered inputs, saw {missing}"
+                        ));
                     }
                 }
                 Expect::ExitNonZero => {

@@ -235,9 +235,18 @@ fn print_trace_summary(report: &TraceReport, out: &Path) {
     );
     for pkg in &report.packages {
         let inputs = pkg.inputs.len();
-        let probes = pkg.inputs.iter().filter(|i| i.kind == obverse::model::Kind::Probe).count();
+        let probes = pkg
+            .inputs
+            .iter()
+            .filter(|i| i.kind == obverse::model::Kind::Probe)
+            .count();
         let envs = pkg.env.len();
-        let children = pkg.children.iter().map(|c| c.name.as_str()).collect::<Vec<_>>().join(",");
+        let children = pkg
+            .children
+            .iter()
+            .map(|c| c.name.as_str())
+            .collect::<Vec<_>>()
+            .join(",");
         eprintln!(
             "  {:<28} {inputs:>5} inputs ({probes} probes), {envs:>3} env names, children: [{}]",
             pkg.name,
@@ -518,7 +527,11 @@ fn print_check_summary(result: &check::CheckReport) {
             }
         }
     }
-    println!("\n  verdict: {} (digest {})", result.verdict, &result.digest[..16.min(result.digest.len())]);
+    println!(
+        "\n  verdict: {} (digest {})",
+        result.verdict,
+        &result.digest[..16.min(result.digest.len())]
+    );
 }
 
 fn cmd_verify(args: VerifyArgs) -> u8 {
@@ -566,7 +579,11 @@ fn cmd_verify(args: VerifyArgs) -> u8 {
                     m.verdict,
                     m.mutation,
                     m.subject,
-                    if m.output_changed { "(output changed)" } else { "" }
+                    if m.output_changed {
+                        "(output changed)"
+                    } else {
+                        ""
+                    }
                 );
                 if let Some(s) = &m.suggestion {
                     println!("             suggestion: {s}");
@@ -625,7 +642,10 @@ fn cmd_doctor() -> u8 {
     println!("obverse doctor");
     println!("  version: {}", env!("CARGO_PKG_VERSION"));
     let host = report::host_info();
-    println!("  host: {} {} ({}, kernel {})", host.os, host.arch, host.libc, host.kernel);
+    println!(
+        "  host: {} {} ({}, kernel {})",
+        host.os, host.arch, host.libc, host.kernel
+    );
     let yama = std::fs::read_to_string("/proc/sys/kernel/yama/ptrace_scope")
         .map(|s| s.trim().to_string())
         .unwrap_or_else(|_| "unavailable".to_string());

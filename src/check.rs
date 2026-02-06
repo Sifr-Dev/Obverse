@@ -60,7 +60,10 @@ pub struct PackageCheck {
 
 impl PackageCheck {
     pub fn error_count(&self) -> usize {
-        self.findings.iter().filter(|f| f.severity == "error").count()
+        self.findings
+            .iter()
+            .filter(|f| f.severity == "error")
+            .count()
     }
     pub fn warning_count(&self) -> usize {
         self.findings
@@ -438,10 +441,7 @@ pub fn check_package(
 
     // --- observed env without a rule ---------------------------------------
     for env in &pkg.env {
-        if rules
-            .iter()
-            .any(|r| r.kind == "env" && r.value == env.name)
-        {
+        if rules.iter().any(|r| r.kind == "env" && r.value == env.name) {
             continue;
         }
         // Cargo sets and tracks a number of variables itself.
@@ -682,10 +682,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("assets/x")).unwrap();
         std::fs::write(root.join("assets/x/y.png"), b"png").unwrap();
-        let mut p = pkg(vec![read(&format!(
-            "{}/assets/x/y.png",
-            root.display()
-        ))]);
+        let mut p = pkg(vec![read(&format!("{}/assets/x/y.png", root.display()))]);
         p.manifest_dir = Some(root.to_string_lossy().into_owned());
         let out = parse("cargo::rerun-if-changed=assets\n");
         let c = check_package(&p, &[out], &CheckOptions::default());
@@ -756,7 +753,9 @@ mod tests {
 
     #[test]
     fn self_generated_files_are_suppressed() {
-        let mut p = pkg(vec![read("/work/demo/target/debug/build/demo-1/out/gen.rs")]);
+        let mut p = pkg(vec![read(
+            "/work/demo/target/debug/build/demo-1/out/gen.rs",
+        )]);
         p.out_dir = Some("/work/demo/target/debug/build/demo-1/out".to_string());
         let c = check_package(&p, &[parse("")], &CheckOptions::default());
         assert_eq!(c.suppressed_self_generated, 1);
