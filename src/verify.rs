@@ -455,12 +455,10 @@ fn finish_mutation(
 fn pick_mutation(requested: &str, exists: bool, scope: &str) -> String {
     match requested {
         "auto" => {
-            if scope == "directory" {
-                "content".to_string()
-            } else if exists {
-                "content".to_string()
-            } else {
+            if scope != "directory" && !exists {
                 "create".to_string()
+            } else {
+                "content".to_string()
             }
         }
         other => other.to_string(),
