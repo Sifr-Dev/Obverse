@@ -1,5 +1,6 @@
 //! The same build must serialise to the same semantic report, twice.
 
+use obverse::report::{digest_of, TraceReport};
 use serde_json::Value;
 use std::path::PathBuf;
 use std::process::Command;
@@ -42,10 +43,19 @@ fn two_cold_runs_produce_the_same_digest_and_semantics() {
     assert_eq!(a["trace"]["complete"], true);
 
     // The digest must be a function of the semantic body, not a constant.
-    let mut tampered = a.clone();
-    tampered["packages"][0]["inputs"][0]["path"] = Value::String("/tampered".into());
+    // Recomputing it is the only meaningful check on a saved report: the
+    // stored `digest` field does not move when the body is edited.
+    let mut body: TraceReport =
+        serde_json::from_value(a.clone()).expect("the report parses as a TraceReport");
+    assert_eq!(
+        digest_of(&body),
+        a["digest"].as_str().unwrap(),
+        "the saved digest must match its own body"
+    );
+    body.packages[0].inputs[0].path = "/tampered".to_string();
     assert_ne!(
-        tampered["digest"], a["digest"],
+        digest_of(&body),
+        a["digest"].as_str().unwrap(),
         "digest must depend on observations"
     );
 }

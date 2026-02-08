@@ -151,6 +151,7 @@ where
         keys: HashMap::new(),
         pid_pkg: HashMap::new(),
         env_log: cfg.env_log.clone(),
+        scratch: scratch_dir(cfg.env_log.as_deref()),
         main_pid: -1,
         exit_code: -1,
     };
@@ -165,6 +166,19 @@ where
     let mut outcome = result?;
     outcome.stats = stats;
     Ok(outcome)
+}
+
+/// Directory holding this run's instrumentation files, derived from the
+/// environment log location.
+fn scratch_dir(env_log: Option<&Path>) -> Option<PathBuf> {
+    env_log.and_then(|p| p.parent()).map(Path::to_path_buf)
+}
+
+/// True when `path` is one of Obverse's own instrumentation files.
+fn is_instrumentation_path(scratch: Option<&Path>, path: &Path) -> bool {
+    scratch
+        .map(|root| crate::util::is_within(root, path))
+        .unwrap_or(false)
 }
 
 struct Identity {
@@ -215,6 +229,9 @@ struct Supervisor {
     /// still be attributed.
     pid_pkg: HashMap<i32, Arc<PackageKey>>,
     env_log: Option<PathBuf>,
+    /// Obverse's own per-run directory. Activity there belongs to the
+    /// instrumentation, not to the build.
+    scratch: Option<PathBuf>,
     main_pid: i32,
     exit_code: i32,
 }
@@ -879,6 +896,12 @@ impl Supervisor {
             if kind == Kind::Chdir {
                 continue;
             }
+            // The shim appends to a log inside a directory named after this
+            // process. That open is instrumentation, and its path would
+            // otherwise carry a pid into the report.
+            if is_instrumentation_path(self.scratch.as_deref(), &path) {
+                continue;
+            }
             let arc: Arc<Path> = Arc::from(path);
             match pkg.clone() {
                 Some(key) => {
@@ -1320,4 +1343,39 @@ pub fn looks_sensitive(name: &str) -> bool {
     ];
     let upper = name.to_ascii_uppercase();
     NEEDLES.iter().any(|n| upper.contains(n))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scratch_dir_is_the_env_log_parent() {
+        assert_eq!(
+            scratch_dir(Some(Path::new("/cache/obverse/run-1841/env.log"))).as_deref(),
+            Some(Path::new("/cache/obverse/run-1841"))
+        );
+        assert!(scratch_dir(None).is_none());
+    }
+
+    #[test]
+    fn instrumentation_paths_are_not_observations() {
+        let scratch = Path::new("/cache/obverse/run-1841");
+        assert!(is_instrumentation_path(
+            Some(scratch),
+            Path::new("/cache/obverse/run-1841/env.log")
+        ));
+        assert!(is_instrumentation_path(Some(scratch), scratch));
+        // A sibling directory whose name merely shares the prefix is a
+        // different run and must still be reported.
+        assert!(!is_instrumentation_path(
+            Some(scratch),
+            Path::new("/cache/obverse/run-18410/env.log")
+        ));
+        assert!(!is_instrumentation_path(
+            Some(scratch),
+            Path::new("/home/sifr/project/data/input.txt")
+        ));
+        assert!(!is_instrumentation_path(None, Path::new("/tmp/env.log")));
+    }
 }
