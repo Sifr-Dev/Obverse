@@ -47,6 +47,10 @@ pub const SYS_EXECVEAT: i64 = 322;
 pub const SYS_RENAMEAT2: i64 = 316;
 pub const SYS_OPENAT2: i64 = 437;
 pub const SYS_FACCESSAT2: i64 = 439;
+/// glibc 2.33 and newer implement `stat`, `lstat` and `fstatat` on top of
+/// `statx`, so a tracer that does not trap 332 sees no file metadata calls at
+/// all on a current distribution.
+pub const SYS_STATX: i64 = 332;
 
 /// Syscalls the filter passes to the tracer.
 pub const TRACED_SYSCALLS: &[i64] = &[
@@ -71,6 +75,7 @@ pub const TRACED_SYSCALLS: &[i64] = &[
     SYS_RENAMEAT,
     SYS_READLINKAT,
     SYS_FACCESSAT,
+    SYS_STATX,
     SYS_EXECVE,
     SYS_EXECVEAT,
     SYS_RENAMEAT2,

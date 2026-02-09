@@ -775,6 +775,19 @@ impl Supervisor {
                     }
                 }
             }
+            // `statx` takes dirfd, path, flags, mask. Modern glibc routes every
+            // `stat` family call through it, so without this branch a current
+            // distribution records no file metadata at all.
+            bpf::SYS_STATX => {
+                let flags = regs.rdx as i32;
+                if let Some(path) = self.resolve_at(pid, regs.rdi as i32, regs.rsi) {
+                    pending.obs.push((Kind::Probe, path));
+                } else if flags & libc::AT_EMPTY_PATH != 0 {
+                    if let Some(path) = self.fd_path(pid, regs.rdi as i32) {
+                        pending.obs.push((Kind::Probe, path));
+                    }
+                }
+            }
             bpf::SYS_READLINK => {
                 if let Some(path) = self.resolve_at(pid, AT_FDCWD, regs.rdi) {
                     pending.obs.push((Kind::Readlink, path));
