@@ -15,12 +15,18 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// What a process did with a path. Ordered so reports are stable.
+///
+/// Only `Read`, `Probe`, `Enumerate` and `Readlink` reach a report as inputs,
+/// and only `Write` as an output. `Exec` and `Chdir` label an event inside the
+/// supervisor: an exec surfaces as a child executable basename and a chdir
+/// only re-anchors later relative paths, so neither is a per-path dependency.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
     /// Opened for reading (`open*` without `O_WRONLY`/`O_RDWR`/`O_CREAT`).
     Read,
-    /// Existence/permission question: `stat`, `lstat`, `access`, `O_PATH`.
+    /// Existence/permission question: `stat`, `lstat`, `access`, `O_PATH`, and
+    /// a directory opened for reading, whose content needs `getdents64`.
     Probe,
     /// Directory listing: `getdents64`.
     Enumerate,

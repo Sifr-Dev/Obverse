@@ -454,10 +454,18 @@ impl Supervisor {
                             if let Some(id) = self.procs.remove(&old) {
                                 self.procs.insert(pid, id);
                             }
-                            self.pending.remove(&old);
+                            if let Some(p) = self.pending.remove(&old) {
+                                self.pending.insert(pid, p);
+                            }
                         }
+                        // Complete the exec here rather than at a syscall exit
+                        // stop: a successful execve never returns, so the
+                        // observation built at entry has no exit stop to be
+                        // completed by. The ptrace event fires for every
+                        // completed exec, including the one a shell performs
+                        // after its own PATH search.
+                        self.finish_exec(pid);
                         self.refresh_identity(pid);
-                        self.pending.remove(&pid);
                         resume(pid, self.cont_op_after_stop(), 0);
                     }
                     libc::PTRACE_EVENT_SECCOMP => {
@@ -724,6 +732,31 @@ impl Supervisor {
         if let Some(i) = self.procs.get_mut(&pid) {
             i.reported = true;
         }
+    }
+
+    /// Emit the child executable a package ran, from the path the process
+    /// passed to `execve`. The path as requested is reported, not the inode
+    /// `/proc/<pid>/exe` points at: `/usr/bin/sh` is a symlink to `bash` on
+    /// most systems, and the report should say what the build script ran.
+    ///
+    /// Called from the `PTRACE_EVENT_EXEC` handler, where the exec has
+    /// certainly happened. A failed `execve` produces no event and no child.
+    fn finish_exec(&mut self, pid: i32) {
+        let pending = self.pending.remove(&pid).unwrap_or_default();
+        let requested = pending
+            .obs
+            .iter()
+            .find(|(kind, _)| *kind == Kind::Exec)
+            .and_then(|(_, path)| path.file_name())
+            .map(|name| name.to_string_lossy().into_owned());
+        let (Some(exe), Some(pkg)) = (requested, self.procs.get(&pid).and_then(|i| i.pkg.clone()))
+        else {
+            return;
+        };
+        self.send(Wire::Child {
+            pkg,
+            exe: exe.into_boxed_str(),
+        });
     }
 
     fn build_pending(&mut self, pid: i32, regs: &libc::user_regs_struct) -> Pending {
