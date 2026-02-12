@@ -106,6 +106,15 @@ identity is only reported after the first traced syscall completes, because at
 the exec stop the dynamic loader has not run yet: any shim-mapping check there
 would be a false negative.
 
+The child executable is recorded at that same event, from the path the process
+passed to `execve`, not from `/proc/<pid>/exe`. The requested path is what the
+build script ran (`/usr/bin/sh`), while `/proc/<pid>/exe` may name the inode it
+resolves to (`bash`), which differs between distributions. The exec event is
+the only reliable place to complete this observation: a successful `execve`
+never returns, so no syscall exit stop follows, and an observation built at the
+entry stop would be discarded. A failed `execve` produces no event, so a child
+is only reported when it actually ran.
+
 ### Dirfds and relative paths
 
 A build script that opens a directory and calls `openat(dirfd, "x")` names a

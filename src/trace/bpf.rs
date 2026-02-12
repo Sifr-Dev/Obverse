@@ -53,6 +53,10 @@ pub const SYS_FACCESSAT2: i64 = 439;
 pub const SYS_STATX: i64 = 332;
 
 /// Syscalls the filter passes to the tracer.
+///
+/// `execve` and `execveat` are trapped for their path argument only. The
+/// observation is completed at `PTRACE_O_TRACEEXEC` rather than at a syscall
+/// exit, because a successful execve never produces one.
 pub const TRACED_SYSCALLS: &[i64] = &[
     SYS_OPEN,
     SYS_STAT,
