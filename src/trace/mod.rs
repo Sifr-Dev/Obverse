@@ -1006,6 +1006,13 @@ fn classify_open(flags: i32) -> Kind {
     if flags & libc::O_PATH != 0 {
         return Kind::Probe;
     }
+    // A directory handle carries no content: `read(2)` on it fails with
+    // `EISDIR` and the entries only arrive through `getdents64`, which is
+    // recorded as `enumerate`. Opening the directory is an existence and
+    // permission question, so it is a probe rather than a read.
+    if flags & libc::O_DIRECTORY != 0 && acc == libc::O_RDONLY {
+        return Kind::Probe;
+    }
     if acc == libc::O_RDONLY && flags & libc::O_CREAT == 0 {
         Kind::Read
     } else {

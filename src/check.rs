@@ -243,8 +243,9 @@ pub fn check_package(
     let mut suppressed_self = 0u64;
     let mut findings: Vec<Finding> = Vec::new();
     let mut covered_rule: Vec<bool> = vec![false; rules.len()];
-    // A directory that was enumerated already covers its own "open" record:
-    // report one dependency per path, not one per syscall flavour.
+    // A directory that was enumerated already covers its own `open` record,
+    // which is a probe: report one dependency per path, not one per syscall
+    // flavour.
     let enumerated: std::collections::BTreeSet<&str> = pkg
         .inputs
         .iter()
@@ -255,7 +256,7 @@ pub fn check_package(
     // --- observed inputs -> rules -----------------------------------------
     for input in &pkg.inputs {
         let path = input.path.as_str();
-        if input.kind == Kind::Read && enumerated.contains(path) {
+        if input.kind != Kind::Enumerate && enumerated.contains(path) {
             continue;
         }
 
