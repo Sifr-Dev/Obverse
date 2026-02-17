@@ -18,6 +18,10 @@ fn run(out: &std::path::Path, target: &std::path::Path) -> Value {
         .args(["--", "cargo", "build", "--offline"])
         .env("CARGO_TARGET_DIR", target)
         .env("CARGO_TERM_COLOR", "never")
+        // Keep the harness's own library search path out of the traced build:
+        // two runs must differ only in what the build does, not in what the
+        // test process happens to export.
+        .env_remove("LD_LIBRARY_PATH")
         .output()
         .expect("spawn obverse trace");
     assert!(

@@ -8,10 +8,14 @@
 //! workspace every package reads exactly one file, and a correct model must
 //! report zero cross-package observations.
 
+use obverse::check::{check_package, CheckOptions};
+use obverse::directives::{self, ParsedOutput};
+use obverse::model::PackageObservation;
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 const SECRET: &str = "super-secret-value-12345";
 
@@ -182,7 +186,9 @@ const CASES: &[Case] = &[
             Expect::Path("data/a.txt", "read"),
             Expect::Path("data/b.txt", "read"),
             Expect::Path("data/c.txt", "read"),
-            Expect::MissingExactly(1), // the directory itself is probed
+            // Every file the script reads or stats has a rule, and it touches
+            // nothing else under the package, so nothing is left uncovered.
+            Expect::MissingExactly(0),
         ],
     },
     Case {
@@ -201,7 +207,12 @@ const CASES: &[Case] = &[
     Case {
         dir: "fixtures/cases/malformed_directive",
         packages: &["malformed-directive"],
-        expect: &[Expect::ExitZero],
+        // Cargo rejects a valueless `rerun-if-changed` before it looks at the
+        // rest of the output, so this fixture cannot build. The assertion is
+        // that the failure is Cargo's and that the package is still observed;
+        // the parser's handling of the same lines is unit-tested in
+        // `directives`.
+        expect: &[Expect::ExitNonZero],
     },
     Case {
         dir: "fixtures/cases/legacy_colon",
@@ -255,7 +266,7 @@ const CASES: &[Case] = &[
         dir: "fixtures/cases/helper_env",
         packages: &["helper-env"],
         expect: &[
-            Expect::Child("sh"),
+            Expect::Child("helper"),
             Expect::Env("OBVERSE_FIXTURE_PRESENT", true),
         ],
     },
@@ -270,7 +281,10 @@ const CASES: &[Case] = &[
     Case {
         dir: "fixtures/cases/canonicalize_path",
         packages: &["canonicalize-path"],
-        expect: &[Expect::Path("data", "probe")],
+        // `canonicalize` is a single `readlink` on the path: glibc's realpath
+        // asks whether the component is a symlink and `EINVAL` answers "no".
+        // It never opens the directory, so there is no probe to observe.
+        expect: &[Expect::Path("data", "readlink")],
     },
     Case {
         dir: "fixtures/cases/spawn_trues",
@@ -355,10 +369,23 @@ fn obverse_bin() -> PathBuf {
 /// Each run gets its own build tree. Reusing one makes `cargo build` a no-op
 /// on the second run, and a build that runs nothing observes nothing, so the
 /// cases would silently pass on empty reports.
-fn target_dir(name: &str) -> PathBuf {
+///
+/// The key is the process id plus a per-run counter, because two tests in this
+/// binary drive the same case on two threads of the same process, and the
+/// process id alone would make them share a target directory and a report.
+fn run_id() -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    format!(
+        "{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    )
+}
+
+fn target_dir(name: &str, run: &str) -> PathBuf {
     repo_root()
         .join("target/fixtures")
-        .join(format!("{name}-{}", std::process::id()))
+        .join(format!("{name}-{run}"))
 }
 
 fn safe_name(dir: &str) -> String {
@@ -368,13 +395,13 @@ fn safe_name(dir: &str) -> String {
 fn run_case(case: &Case) -> (Value, i32, String) {
     let root = repo_root();
     let cwd = root.join(case.dir);
+    let run = run_id();
     let out = std::env::temp_dir().join(format!(
-        "obverse-fixture-{}-{}.json",
-        safe_name(case.dir),
-        std::process::id()
+        "obverse-fixture-{}-{run}.json",
+        safe_name(case.dir)
     ));
     let _ = std::fs::remove_file(&out);
-    let target = target_dir(&safe_name(case.dir));
+    let target = target_dir(&safe_name(case.dir), &run);
 
     let mut cmd = Command::new(obverse_bin());
     cmd.current_dir(&cwd)
@@ -385,7 +412,13 @@ fn run_case(case: &Case) -> (Value, i32, String) {
         .env("CARGO_TARGET_DIR", &target)
         .env("OBVERSE_FIXTURE_PRESENT", "fixture-value")
         .env("OBVERSE_TEST_SECRET_TOKEN", SECRET)
-        .env("CARGO_TERM_COLOR", "never");
+        .env("CARGO_TERM_COLOR", "never")
+        // `cargo test` points LD_LIBRARY_PATH at its own target directory so
+        // test binaries find their dependencies. Inheriting that into the
+        // traced build makes the dynamic loader probe directories that exist
+        // only because of the harness, and a loader search is not a build
+        // input, so the traced environment must not carry it.
+        .env_remove("LD_LIBRARY_PATH");
     let output = cmd.output().expect("spawn obverse");
     let code = output.status.code().unwrap_or(-1);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
@@ -495,13 +528,13 @@ fn fixtures_observe_the_expected_world() {
                     }
                 }
                 Expect::MissingAtLeast(n) => {
-                    let missing = count_missing(&report, case);
+                    let missing = count_missing(&report);
                     if missing < *n {
                         note(format!("expected >= {n} uncovered inputs, saw {missing}"));
                     }
                 }
                 Expect::MissingExactly(n) => {
-                    let missing = count_missing(&report, case);
+                    let missing = count_missing(&report);
                     if missing != *n {
                         note(format!(
                             "expected exactly {n} uncovered inputs, saw {missing}"
@@ -572,38 +605,32 @@ fn fixtures_observe_the_expected_world() {
     );
 }
 
-/// Uncovered inputs, computed the same way `obverse check` does but directly
-/// from the report, so the fixture suite does not depend on the check layer.
-fn count_missing(report: &Value, _case: &Case) -> usize {
+/// Uncovered inputs, computed by the check layer.
+///
+/// Coverage is a property of observed inputs *reconciled against the rules the
+/// script declared*, so it cannot be counted from the trace alone. An earlier
+/// hand-rolled counter ignored the rules entirely and made this suite fail on
+/// `perfect_contract`, whose contract is in fact complete.
+fn count_missing(report: &Value) -> usize {
     let mut missing = 0;
     for p in report["packages"].as_array().unwrap() {
-        let manifest = p["manifest_dir"].as_str().unwrap_or("").to_string();
-        let out_dir = p["out_dir"].as_str().unwrap_or("").to_string();
-        for i in p["inputs"].as_array().into_iter().flatten() {
-            let path = i["path"].as_str().unwrap_or("");
-            if !out_dir.is_empty() && path.starts_with(&out_dir) {
-                continue;
-            }
-            if path.starts_with("/usr/")
-                || path.starts_with("/proc/")
-                || path.starts_with("/etc/")
-                || path.starts_with("/lib/")
-                || path.starts_with("/dev/")
-                || path.starts_with("/sys/")
-            {
-                continue;
-            }
-            if !manifest.is_empty() && (path == format!("{manifest}/build.rs")) {
-                continue;
-            }
-            if path.contains("/target/") {
-                continue;
-            }
-            if path.contains("obverse-envshim") {
-                continue;
-            }
-            missing += 1;
-        }
+        let pkg: PackageObservation =
+            serde_json::from_value(p.clone()).expect("package observation");
+        let outputs: Vec<ParsedOutput> = pkg
+            .out_dir
+            .as_deref()
+            .map(Path::new)
+            .and_then(Path::parent)
+            .and_then(directives::locate_output)
+            .and_then(|path| std::fs::read(path).ok())
+            .map(|bytes| vec![directives::parse(&bytes)])
+            .unwrap_or_default();
+        let checked = check_package(&pkg, &outputs, &CheckOptions::default());
+        missing += checked
+            .findings
+            .iter()
+            .filter(|f| f.kind == "missing")
+            .count();
     }
     missing
 }

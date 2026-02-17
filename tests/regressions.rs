@@ -36,6 +36,10 @@ fn trace(name: &str, cwd: &PathBuf) -> i32 {
         .args(["--", "cargo", "build", "--offline"])
         .env("CARGO_TARGET_DIR", target(name))
         .env("CARGO_TERM_COLOR", "never")
+        // `cargo test` points LD_LIBRARY_PATH at its own target directory.
+        // The dynamic loader's search path is not a build input, so the traced
+        // build must not inherit the harness's.
+        .env_remove("LD_LIBRARY_PATH")
         .output()
         .expect("spawn obverse trace");
     assert!(
