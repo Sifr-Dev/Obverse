@@ -928,18 +928,9 @@ impl Supervisor {
         };
 
         for (kind, path) in pending.obs {
-            if kind == Kind::Exec {
-                if let Some(key) = pkg.clone() {
-                    if let Some(name) = path.file_name() {
-                        self.send(Wire::Child {
-                            pkg: key,
-                            exe: name.to_string_lossy().into_owned().into_boxed_str(),
-                        });
-                    }
-                }
-                continue;
-            }
-            if kind == Kind::Chdir {
+            // Exec is completed at the ptrace exec event; a leftover entry here
+            // belongs to an exec that failed, which is not a child.
+            if kind == Kind::Exec || kind == Kind::Chdir {
                 continue;
             }
             // The shim appends to a log inside a directory named after this
