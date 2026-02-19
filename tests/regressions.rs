@@ -15,8 +15,13 @@ fn obverse() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_obverse"))
 }
 
+/// Each run gets its own build tree. A reused tree makes the second run find a
+/// warm build: Cargo then replays the build-script output instead of running
+/// the script, and the observations this suite asserts on never happen.
 fn target(name: &str) -> PathBuf {
-    root().join("target/regressions").join(name)
+    root()
+        .join("target/regressions")
+        .join(format!("{name}-{}", std::process::id()))
 }
 
 fn report_path(name: &str) -> PathBuf {
