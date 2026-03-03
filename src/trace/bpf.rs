@@ -47,8 +47,16 @@ pub const SYS_EXECVEAT: i64 = 322;
 pub const SYS_RENAMEAT2: i64 = 316;
 pub const SYS_OPENAT2: i64 = 437;
 pub const SYS_FACCESSAT2: i64 = 439;
+/// glibc 2.33 and newer implement `stat`, `lstat` and `fstatat` on top of
+/// `statx`, so a tracer that does not trap 332 sees no file metadata calls at
+/// all on a current distribution.
+pub const SYS_STATX: i64 = 332;
 
 /// Syscalls the filter passes to the tracer.
+///
+/// `execve` and `execveat` are trapped for their path argument only. The
+/// observation is completed at `PTRACE_O_TRACEEXEC` rather than at a syscall
+/// exit, because a successful execve never produces one.
 pub const TRACED_SYSCALLS: &[i64] = &[
     SYS_OPEN,
     SYS_STAT,
@@ -71,6 +79,7 @@ pub const TRACED_SYSCALLS: &[i64] = &[
     SYS_RENAMEAT,
     SYS_READLINKAT,
     SYS_FACCESSAT,
+    SYS_STATX,
     SYS_EXECVE,
     SYS_EXECVEAT,
     SYS_RENAMEAT2,
@@ -199,14 +208,8 @@ mod tests {
         // All jumps stay inside the program.
         for (i, f) in p.iter().enumerate() {
             if f.code == CALL {
-                assert!(
-                    i + 1 + f.jt as usize <= p.len(),
-                    "jt out of range at {i}"
-                );
-                assert!(
-                    i + 1 + f.jf as usize <= p.len(),
-                    "jf out of range at {i}"
-                );
+                assert!(i + 1 + f.jt as usize <= p.len(), "jt out of range at {i}");
+                assert!(i + 1 + f.jf as usize <= p.len(), "jf out of range at {i}");
             }
         }
         assert_eq!(

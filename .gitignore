@@ -4,3 +4,7 @@ target/fixtures/
 /obverse.json
 /reports/
 /.obverse-cache/
+
+# The fixture crates are built by the tests. Their lock files are regenerated
+# on every run and are not part of the source.
+fixtures/**/Cargo.lock

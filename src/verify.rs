@@ -265,16 +265,16 @@ pub fn verify(opts: &VerifyOptions) -> Result<VerifyReport, Box<dyn std::error::
     }
     let (base_bytes, base_digest) = read_output(cold.out_dir.as_deref());
     let base_rules = rule_set(&base_bytes);
-    let watch = cold
-        .out_dir
-        .as_deref()
-        .and_then(output_file_for);
+    let watch = cold.out_dir.as_deref().and_then(output_file_for);
 
     let warm = run_build(&root, &name, &[], watch.as_deref())?;
     let nondeterministic = warm.reran;
 
     let baseline = Baseline {
-        out_dir: cold.out_dir.as_ref().map(|p| p.to_string_lossy().into_owned()),
+        out_dir: cold
+            .out_dir
+            .as_ref()
+            .map(|p| p.to_string_lossy().into_owned()),
         output_digest: base_digest.clone(),
         output_bytes: base_bytes.len() as u64,
         rules: base_rules.iter().cloned().collect(),
@@ -371,10 +371,7 @@ pub fn verify(opts: &VerifyOptions) -> Result<VerifyReport, Box<dyn std::error::
         .iter()
         .filter(|m| m.verdict == "reruns_with_identical_output")
         .count() as u64;
-    let ignored = mutations
-        .iter()
-        .filter(|m| m.verdict == "no_rerun")
-        .count() as u64;
+    let ignored = mutations.iter().filter(|m| m.verdict == "no_rerun").count() as u64;
     let errors = mutations.iter().filter(|m| m.verdict == "error").count() as u64;
 
     let mut report = VerifyReport {
@@ -458,12 +455,10 @@ fn finish_mutation(
 fn pick_mutation(requested: &str, exists: bool, scope: &str) -> String {
     match requested {
         "auto" => {
-            if scope == "directory" {
-                "content".to_string()
-            } else if exists {
-                "content".to_string()
-            } else {
+            if scope != "directory" && !exists {
                 "create".to_string()
+            } else {
+                "content".to_string()
             }
         }
         other => other.to_string(),
@@ -589,10 +584,7 @@ mod tests {
     #[test]
     fn package_id_matching() {
         assert!(matches_package("path+file:///w/p#demo@0.1.0", "demo"));
-        assert!(matches_package(
-            "registry+https://x#serde@1.0.0",
-            "serde"
-        ));
+        assert!(matches_package("registry+https://x#serde@1.0.0", "serde"));
         assert!(!matches_package("path+file:///w/p#other@0.1.0", "demo"));
     }
 
