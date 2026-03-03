@@ -147,10 +147,7 @@ pub fn run(opts: PipelineOptions) -> Result<PipelineResult, Box<dyn std::error::
         ingest(&mut guard, w);
     })?;
 
-    let agg = std::mem::replace(
-        &mut *shared.lock().unwrap(),
-        Aggregator::new(0),
-    );
+    let agg = std::mem::replace(&mut *shared.lock().unwrap(), Aggregator::new(0));
     let invalidations = agg.invalidations.clone();
     let packages = agg.finish();
 

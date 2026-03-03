@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
-authors = ["Mohamed Salahi <264395179+mohamedsalahi@users.noreply.github.com>"]
+authors = ["Mohamed Salahy <264395179+mohamedsalahi@users.noreply.github.com>"]
 description = "Linux-first build-script cache-contract verifier for Cargo"
 repository = "https://github.com/Sifr-Dev/Obverse"
 documentation = "https://github.com/Sifr-Dev/Obverse/blob/main/docs/DESIGN.md"
@@ -14,14 +14,14 @@ readme = "README.md"
 exclude = ["fixtures/**", "reports/**"]
 
 [dependencies]
-libc = "^0.2.180"
+libc = "^0.2.181"
 serde = { version = "^1.0.228", features = ["derive"] }
-serde_json = "^1.0.149"
+serde_json = ">=1.0.149, <2.0.0"
 sha2 = "0.10"
-clap = { version = "^4.5.54", features = ["derive"] }
+clap = { version = "^4.5.57", features = ["derive"] }
 
 [dev-dependencies]
-serde_json = "^1.0.149"
+serde_json = ">=1.0.149, <2.0.0"
 
 [[bin]]
 name = "obverse"

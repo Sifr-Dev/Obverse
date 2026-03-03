@@ -63,11 +63,18 @@ The build script reads `src/broken.rs`, prints the env rule first, and returns
 before emitting a file rule when the source contains a marker. The package
 therefore fails the build **and** leaves the file it read undeclared.
 
-What Obverse demonstrates: `obverse trace` of the failing build still records
-the read of `src/broken.rs`; `obverse check --build-failed` reports it as a
-**`missing`** input with the suggestion to declare it, and treats the env rule
-as covered. This is the error-path contract gap made visible, which is exactly
-the review question the upstream issue describes.
+The failure lands where Cargo can still record the contract: the script returns
+successfully with the environment rule alone, and the crate fails to compile
+because the script never wrote the file `src/lib.rs` includes. A build script
+that exits non-zero is the other shape, and Cargo does not save its output at
+all, so `check` would have no rule set to reconcile against.
+
+What Obverse demonstrates: `obverse trace` of the failing build records the
+read of `src/broken.rs` and the saved output carries only the env rule;
+`obverse check --build-failed` reports the file as a **`missing`** input with
+the suggestion to declare it, and treats the env rule as covered. This is the
+error-path contract gap made visible, which is exactly the review question the
+upstream issue describes.
 
 What it does **not** demonstrate: that miniextendr's current code still has the
 gap, or that its fix matches this fixture.

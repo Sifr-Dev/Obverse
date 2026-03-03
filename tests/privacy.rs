@@ -16,13 +16,16 @@ fn secret_values_never_appear_in_the_report() {
     std::fs::create_dir_all(&dir).unwrap();
     let out = dir.join("report.json");
     let _ = std::fs::remove_file(&out);
+    // A reused build tree would leave the build script unrun, and a build that
+    // runs nothing looks up no variable.
+    let target = dir.join(format!("target-{}", std::process::id()));
 
     let output = Command::new(env!("CARGO_BIN_EXE_obverse"))
         .current_dir(root().join("fixtures/cases/env_secret"))
         .args(["trace", "--out"])
         .arg(&out)
         .args(["--", "cargo", "build", "--offline"])
-        .env("CARGO_TARGET_DIR", dir.join("target"))
+        .env("CARGO_TARGET_DIR", &target)
         .env("OBVERSE_TEST_SECRET_TOKEN", SECRET)
         .env("CARGO_TERM_COLOR", "never")
         .output()

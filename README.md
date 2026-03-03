@@ -56,7 +56,7 @@ The report contains, per Cargo package (attributed by `CARGO_PKG_NAME` +
 `CARGO_MANIFEST_DIR`):
 
 * path observations as `(kind, path, presence, hits)`, where kind is
-  `read`, `probe`, `enumerate`, `readlink`, `write`, `exec` or `chdir`;
+  `read`, `probe`, `enumerate`, `readlink` or `write`;
 * environment observations as `(name, presence, secure, hits)` — **no values**;
 * child executable basenames;
 * whether the environment shim was actually mapped into that package's build

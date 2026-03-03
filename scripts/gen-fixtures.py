@@ -202,7 +202,10 @@ case(
     r'''
 fn main() {
     println!("cargo::rerun-if-changed=data/link.txt");
+    // Two separate observations: where the link points, and the content the
+    // link resolves to. A readlink alone never opens the target.
     let target = std::fs::read_link("data/link.txt").unwrap_or_default();
+    let _ = std::fs::read_to_string("data/link.txt");
     println!("cargo::rustc-env=FIXTURE_TARGET={}", target.display());
 }
 ''',
@@ -514,12 +517,21 @@ case(
     r'''
 fn main() {
     println!("cargo::rerun-if-env-changed=OBVERSE_FIXTURE_PRESENT");
-    // The lookup happens in a child shell, not in the build script.
-    let out = std::process::Command::new("sh")
-        .arg("-c")
-        .arg("printf %s \"$OBVERSE_FIXTURE_PRESENT\"")
+    // The lookup happens in a helper process, not in the build script. A shell
+    // expands `$NAME` from its own copy of the environment and never calls
+    // getenv, so the helper is this binary copied under its own name: it is a
+    // real descendant that really calls getenv.
+    if std::env::args().nth(1).as_deref() == Some("child") {
+        let v = std::env::var("OBVERSE_FIXTURE_PRESENT").unwrap_or_default();
+        print!("{v}");
+        return;
+    }
+    let helper = std::path::Path::new(&std::env::var("OUT_DIR").unwrap()).join("helper");
+    std::fs::copy(std::env::current_exe().unwrap(), &helper).unwrap();
+    let out = std::process::Command::new(&helper)
+        .arg("child")
         .output()
-        .expect("spawn sh");
+        .expect("spawn helper");
     println!("cargo::rustc-env=FIXTURE_HELPER_LEN={}", out.stdout.len());
 }
 ''',
@@ -793,8 +805,10 @@ write(
     r'''
 fn main() {
     // The environment gate is printed before any work, exactly like the
-    // upstream script. The file rules are only printed after a successful
-    // parse, so the error path has no file dependency.
+    // upstream script. The file rule is only printed after a successful parse,
+    // so a source the script cannot parse leaves the rule set with the env gate
+    // alone, while src/broken.rs has already been read. The crate then fails to
+    // compile against the output the script never wrote.
     println!("cargo::rerun-if-env-changed=MINIEXTENDR_LINT");
     let source = std::fs::read_to_string("src/broken.rs").unwrap_or_default();
     if source.contains("obverse-unparseable") {
@@ -802,10 +816,15 @@ fn main() {
         return;
     }
     println!("cargo::rerun-if-changed=src/broken.rs");
+    let out = std::path::Path::new(&std::env::var("OUT_DIR").unwrap()).join("generated.rs");
+    std::fs::write(out, "pub const PARSED: u8 = 1;\n").unwrap();
 }
 ''',
 )
-write(miniext / "src" / "lib.rs", "// regression model\n")
+write(
+    miniext / "src" / "lib.rs",
+    'include!(concat!(env!("OUT_DIR"), "/generated.rs"));\n',
+)
 write(miniext / "src" / "broken.rs", "// obverse-unparseable\n")
 
 
