@@ -1,5 +1,12 @@
 # Obverse
 
+<p>
+  <img alt="Rust" src="https://img.shields.io/badge/RUST-2021-ce422b?style=flat-square">
+  <img alt="Linux only" src="https://img.shields.io/badge/PLATFORM-linux-fcc624?style=flat-square">
+  <img alt="License MIT" src="https://img.shields.io/badge/LICENSE-MIT-green?style=flat-square">
+  <a href="https://github.com/Sifr-Dev/Obverse/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Sifr-Dev/Obverse/actions/workflows/ci.yml/badge.svg"></a>
+</p>
+
 **Provisional name.** Obverse is a Linux-first verifier for the cache contract
 between a Cargo build script and Cargo's rebuild decision. It observes what a
 build script *actually* consulted, reconciles that with the
