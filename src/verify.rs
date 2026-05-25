@@ -349,7 +349,9 @@ pub fn verify(opts: &VerifyOptions) -> Result<VerifyReport, Box<dyn std::error::
         let run = run_build(&root, &name, &env, watch.as_deref())?;
         let (bytes, digest) = read_output(run.out_dir.as_deref().or(cold.out_dir.as_deref()));
         let _ = run_build(&root, &name, &[], watch.as_deref())?;
-        let mut m = finish_mutation(
+        // The suggestion is added by `finish_mutation` only when the
+        // experiment shows that the variable changes the script's output.
+        mutations.push(finish_mutation(
             var.clone(),
             "env",
             if value.is_some() { "set" } else { "unset" },
@@ -358,9 +360,7 @@ pub fn verify(opts: &VerifyOptions) -> Result<VerifyReport, Box<dyn std::error::
             &digest,
             &base_rules,
             &bytes,
-        );
-        m.suggestion = Some(format!("cargo::rerun-if-env-changed={var}"));
-        mutations.push(m);
+        ));
     }
 
     let output_changing = mutations
