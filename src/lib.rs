@@ -1,5 +1,5 @@
 //! Obverse: prove that Cargo build scripts rerun for every input that changes
-//! their output — and only those inputs.
+//! their output, and only those inputs.
 
 pub mod check;
 pub mod directives;

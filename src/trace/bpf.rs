@@ -152,7 +152,7 @@ fn jeq(value: u32, jt: u8, jf: u8) -> SockFilter {
 
 /// Build the filter: allow everything except the syscalls we want to see,
 /// which are handed to the tracer. Unknown architectures are allowed through
-/// rather than killed — a foreign-arch child must not be broken by us.
+/// rather than killed, because a foreign-arch child must not be broken by us.
 pub fn build_filter() -> Vec<SockFilter> {
     let mut p = Vec::with_capacity(8 + TRACED_SYSCALLS.len() * 2);
     p.push(ld_arch());

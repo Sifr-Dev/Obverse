@@ -192,7 +192,7 @@ pub fn assemble(input: AssembleInput<'_>) -> TraceReport {
 ///
 /// Counters (processes, events, dropped) and the kernel string are
 /// deliberately excluded: they vary between two identical builds, while the
-/// thing people actually compare — which package depended on which path — does
+/// thing people actually compare, which package depended on which path, does
 /// not. Two runs of the same inputs therefore produce the same digest.
 #[derive(Serialize)]
 struct DigestView<'a> {

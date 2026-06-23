@@ -1,7 +1,7 @@
 //! Local regression models for two public bug shapes.
 //!
 //! These are synthetic crates written from scratch, not reproductions of the
-//! upstream projects. See docs/REGRESSIONS.md for the exact claim boundary.
+//! upstream projects. See docs/VERIFICATION.md for the exact claim boundary.
 
 use serde_json::Value;
 use std::path::PathBuf;

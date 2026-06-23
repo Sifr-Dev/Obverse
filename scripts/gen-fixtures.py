@@ -769,7 +769,7 @@ link(CASES / "readlink_target" / "data" / "link.txt", "target.txt")
 # --- upstream-inspired local regressions ----------------------------------
 # These are *local models* of the failure shapes described in public issues.
 # They are not reproductions of the upstream repositories: the crates here are
-# minimal and written from scratch. See docs/REGRESSIONS.md.
+# minimal and written from scratch. See docs/VERIFICATION.md.
 REGR = ROOT / "fixtures" / "regressions"
 
 # Floresta #1519: a directive that is correct for one directory points outside
