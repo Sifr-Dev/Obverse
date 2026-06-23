@@ -255,7 +255,7 @@ fn print_trace_summary(report: &TraceReport, out: &Path) {
     }
     if !t.complete {
         eprintln!(
-            "  ! report is INCOMPLETE ({}) — verdicts that depend on missing events are unknown",
+            "  ! report is INCOMPLETE ({}): verdicts that depend on missing events are unknown",
             t.invalidations.join(", ")
         );
     }
@@ -375,7 +375,7 @@ fn cmd_check(args: CheckArgs) -> u8 {
     }
     if explicit.is_empty() {
         eprintln!(
-            "obverse: nothing to check — pass --output PATH (the build script's \
+            "obverse: nothing to check. Pass --output PATH (the build script's \
 saved `output` file) or --from-target-dir DIR"
         );
         return EXIT_USAGE;
@@ -519,7 +519,7 @@ fn print_check_summary(result: &check::CheckReport) {
         );
         for finding in &pkg.findings {
             println!(
-                "    {:<6} {:<8} {} — {}",
+                "    {:<6} {:<8} {}: {}",
                 finding.severity, finding.kind, finding.subject, finding.detail
             );
             if let Some(sugg) = &finding.suggestion {
