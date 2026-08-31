@@ -230,3 +230,7 @@ passed and 0 failed:
 | `tests/fixtures.rs` | 3 |
 | `tests/privacy.rs` | 1 |
 | `tests/regressions.rs` | 2 |
+
+`python3 scripts/mutation-matrix.py` reports 200 mutations in 12.3s: 100
+changing, 0 output-neutral, 100 ignored and 0 errors. The baseline seed was
+deterministic (`nondeterministic=False`).
