@@ -1,4 +1,5 @@
 # Architecture
+**English** | [العربية](ar/ARCHITECTURE.md)
 
 Obverse answers one question with evidence instead of review: for every input
 a Cargo build script actually consulted, does the script's declared cache
