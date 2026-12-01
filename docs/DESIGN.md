@@ -166,6 +166,13 @@ lookup loop does not produce unbounded log growth. The supervisor attributes
 log records by pid, but only ppids that are build-script processes; pids that
 are not attributed are dropped, not guessed.
 
+The layer sees libc calls and nothing else. A shell expands `$NAME` from its
+own copy of `environ` and never calls `getenv`, so a variable a shell expands
+in place is not an observation: a build script that depends on the environment
+through a shell is outside what this layer can see use of, even though the
+variable reaches the child. A name is recorded when a process, in the build
+script's tree, asks libc for it.
+
 Coverage is reported as `full`, `partial` or `unavailable`. If the layer is not
 active for a package, declared env rules become `unknown`; they are never
 called excess on the strength of missing evidence.
