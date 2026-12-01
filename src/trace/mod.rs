@@ -282,10 +282,7 @@ impl Supervisor {
         }
         if !libc::WIFSTOPPED(status) {
             unsafe { libc::close(pipe_fds[0]) };
-            return Err(io::Error::new(
-                io::ErrorKind::Other,
-                "child did not stop after PTRACE_TRACEME",
-            ));
+            return Err(io::Error::other("child did not stop after PTRACE_TRACEME"));
         }
 
         let options = (libc::PTRACE_O_TRACEFORK
@@ -308,8 +305,7 @@ impl Supervisor {
                     libc::close(pipe_fds[0]);
                     libc::kill(pid, libc::SIGKILL);
                 }
-                return Err(io::Error::new(
-                    io::ErrorKind::Other,
+                return Err(io::Error::other(
                     "PTRACE_SETOPTIONS failed (is ptrace blocked by Yama or a container?).",
                 ));
             }
@@ -331,8 +327,7 @@ impl Supervisor {
         let seccomp_ok = n == 1 && byte[0] == 0;
         if trace_mode == TraceMode::Seccomp && !seccomp_ok {
             unsafe { libc::kill(pid, libc::SIGKILL) };
-            return Err(io::Error::new(
-                io::ErrorKind::Other,
+            return Err(io::Error::other(
                 "seccomp tracing was requested but the filter could not be installed",
             ));
         }
@@ -1030,7 +1025,7 @@ fn peek_mem(pid: i32, addr: u64, out: &mut [u8]) -> bool {
                 libc::PTRACE_PEEKDATA,
                 pid,
                 word_addr as *mut libc::c_void,
-                0 as *mut libc::c_void,
+                std::ptr::null_mut::<libc::c_void>(),
             )
         };
         if word == -1 && unsafe { *libc::__errno_location() } != 0 {
@@ -1075,7 +1070,7 @@ fn getregs(pid: i32) -> Option<libc::user_regs_struct> {
         libc::ptrace(
             libc::PTRACE_GETREGS,
             pid,
-            0 as *mut libc::c_void,
+            std::ptr::null_mut::<libc::c_void>(),
             regs.as_mut_ptr() as *mut libc::c_void,
         )
     };
@@ -1088,7 +1083,12 @@ fn getregs(pid: i32) -> Option<libc::user_regs_struct> {
 
 fn resume(pid: i32, op: libc::c_uint, sig: libc::c_int) {
     unsafe {
-        libc::ptrace(op, pid, 0 as *mut libc::c_void, sig as *mut libc::c_void);
+        libc::ptrace(
+            op,
+            pid,
+            std::ptr::null_mut::<libc::c_void>(),
+            sig as *mut libc::c_void,
+        );
     }
 }
 
@@ -1206,8 +1206,8 @@ fn child_main(
         if libc::ptrace(
             libc::PTRACE_TRACEME,
             0,
-            0 as *mut libc::c_void,
-            0 as *mut libc::c_void,
+            std::ptr::null_mut::<libc::c_void>(),
+            std::ptr::null_mut::<libc::c_void>(),
         ) != 0
         {
             libc::_exit(126);
@@ -1215,10 +1215,11 @@ fn child_main(
         libc::kill(libc::getpid(), libc::SIGSTOP);
 
         let mut status: u8 = 1;
-        if cfg.mode != TraceMode::Syscall && bpf::arch_supported() {
-            if bpf::install_filter(program) == 0 {
-                status = 0;
-            }
+        if cfg.mode != TraceMode::Syscall
+            && bpf::arch_supported()
+            && bpf::install_filter(program) == 0
+        {
+            status = 0;
         }
         // Publish the seccomp result *before* stopping, so the parent can
         // read it as soon as the stop arrives.
