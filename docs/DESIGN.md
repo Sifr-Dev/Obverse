@@ -106,6 +106,15 @@ identity is only reported after the first traced syscall completes, because at
 the exec stop the dynamic loader has not run yet: any shim-mapping check there
 would be a false negative.
 
+The child executable is recorded at that same event, from the path the process
+passed to `execve`, not from `/proc/<pid>/exe`. The requested path is what the
+build script ran (`/usr/bin/sh`), while `/proc/<pid>/exe` may name the inode it
+resolves to (`bash`), which differs between distributions. The exec event is
+the only reliable place to complete this observation: a successful `execve`
+never returns, so no syscall exit stop follows, and an observation built at the
+entry stop would be discarded. A failed `execve` produces no event, so a child
+is only reported when it actually ran.
+
 ### Dirfds and relative paths
 
 A build script that opens a directory and calls `openat(dirfd, "x")` names a
@@ -127,6 +136,10 @@ used.
   there.
 * `getdents64` is a dependency on the directory itself, so the report records
   the directory as `enumerate`, not its entries.
+* `open(O_RDONLY|O_DIRECTORY)` is a `probe`: a directory handle yields no
+  content (`read(2)` on it fails), so only `getdents64` turns its entries into
+  an input. An `openat(dirfd, "x")` against that handle is a normal `read` of
+  the file.
 * `readlink` is recorded as `readlink` on the link path; a subsequent open of
   the link is a separate `read` observation.
 
@@ -152,6 +165,13 @@ Presence is deduplicated per process/thread with a small fixed cache, so a
 lookup loop does not produce unbounded log growth. The supervisor attributes
 log records by pid, but only ppids that are build-script processes; pids that
 are not attributed are dropped, not guessed.
+
+The layer sees libc calls and nothing else. A shell expands `$NAME` from its
+own copy of `environ` and never calls `getenv`, so a variable a shell expands
+in place is not an observation: a build script that depends on the environment
+through a shell is outside what this layer can see use of, even though the
+variable reaches the child. A name is recorded when a process, in the build
+script's tree, asks libc for it.
 
 Coverage is reported as `full`, `partial` or `unavailable`. If the layer is not
 active for a package, declared env rules become `unknown`; they are never

@@ -151,6 +151,7 @@ where
         keys: HashMap::new(),
         pid_pkg: HashMap::new(),
         env_log: cfg.env_log.clone(),
+        scratch: scratch_dir(cfg.env_log.as_deref()),
         main_pid: -1,
         exit_code: -1,
     };
@@ -165,6 +166,19 @@ where
     let mut outcome = result?;
     outcome.stats = stats;
     Ok(outcome)
+}
+
+/// Directory holding this run's instrumentation files, derived from the
+/// environment log location.
+fn scratch_dir(env_log: Option<&Path>) -> Option<PathBuf> {
+    env_log.and_then(|p| p.parent()).map(Path::to_path_buf)
+}
+
+/// True when `path` is one of Obverse's own instrumentation files.
+fn is_instrumentation_path(scratch: Option<&Path>, path: &Path) -> bool {
+    scratch
+        .map(|root| crate::util::is_within(root, path))
+        .unwrap_or(false)
 }
 
 struct Identity {
@@ -215,6 +229,9 @@ struct Supervisor {
     /// still be attributed.
     pid_pkg: HashMap<i32, Arc<PackageKey>>,
     env_log: Option<PathBuf>,
+    /// Obverse's own per-run directory. Activity there belongs to the
+    /// instrumentation, not to the build.
+    scratch: Option<PathBuf>,
     main_pid: i32,
     exit_code: i32,
 }
@@ -282,10 +299,7 @@ impl Supervisor {
         }
         if !libc::WIFSTOPPED(status) {
             unsafe { libc::close(pipe_fds[0]) };
-            return Err(io::Error::new(
-                io::ErrorKind::Other,
-                "child did not stop after PTRACE_TRACEME",
-            ));
+            return Err(io::Error::other("child did not stop after PTRACE_TRACEME"));
         }
 
         let options = (libc::PTRACE_O_TRACEFORK
@@ -302,15 +316,13 @@ impl Supervisor {
                 | libc::PTRACE_O_TRACECLONE
                 | libc::PTRACE_O_TRACEEXEC
                 | libc::PTRACE_O_EXITKILL) as libc::c_ulong;
-            let rc2 =
-                unsafe { libc::ptrace(libc::PTRACE_SETOPTIONS, pid, 0, fallback) };
+            let rc2 = unsafe { libc::ptrace(libc::PTRACE_SETOPTIONS, pid, 0, fallback) };
             if rc2 != 0 {
                 unsafe {
                     libc::close(pipe_fds[0]);
                     libc::kill(pid, libc::SIGKILL);
                 }
-                return Err(io::Error::new(
-                    io::ErrorKind::Other,
+                return Err(io::Error::other(
                     "PTRACE_SETOPTIONS failed (is ptrace blocked by Yama or a container?).",
                 ));
             }
@@ -326,20 +338,13 @@ impl Supervisor {
 
         // Read the seccomp setup result the child wrote before its second stop.
         let mut byte = [1u8; 1];
-        let n = unsafe {
-            libc::read(
-                pipe_fds[0],
-                byte.as_mut_ptr() as *mut libc::c_void,
-                1,
-            )
-        };
+        let n = unsafe { libc::read(pipe_fds[0], byte.as_mut_ptr() as *mut libc::c_void, 1) };
         unsafe { libc::close(pipe_fds[0]) };
 
         let seccomp_ok = n == 1 && byte[0] == 0;
         if trace_mode == TraceMode::Seccomp && !seccomp_ok {
             unsafe { libc::kill(pid, libc::SIGKILL) };
-            return Err(io::Error::new(
-                io::ErrorKind::Other,
+            return Err(io::Error::other(
                 "seccomp tracing was requested but the filter could not be installed",
             ));
         }
@@ -449,10 +454,18 @@ impl Supervisor {
                             if let Some(id) = self.procs.remove(&old) {
                                 self.procs.insert(pid, id);
                             }
-                            self.pending.remove(&old);
+                            if let Some(p) = self.pending.remove(&old) {
+                                self.pending.insert(pid, p);
+                            }
                         }
+                        // Complete the exec here rather than at a syscall exit
+                        // stop: a successful execve never returns, so the
+                        // observation built at entry has no exit stop to be
+                        // completed by. The ptrace event fires for every
+                        // completed exec, including the one a shell performs
+                        // after its own PATH search.
+                        self.finish_exec(pid);
                         self.refresh_identity(pid);
-                        self.pending.remove(&pid);
                         resume(pid, self.cont_op_after_stop(), 0);
                     }
                     libc::PTRACE_EVENT_SECCOMP => {
@@ -538,11 +551,7 @@ impl Supervisor {
             }
         }
         for (name, loaded) in reported {
-            if let Some((_, pkg)) = self
-                .pid_pkg
-                .iter()
-                .find(|(_, p)| p.display_name() == name)
-            {
+            if let Some((_, pkg)) = self.pid_pkg.iter().find(|(_, p)| p.display_name() == name) {
                 let key = pkg.clone();
                 if loaded {
                     self.stats.shim_loaded.fetch_add(1, Ordering::Relaxed);
@@ -725,6 +734,31 @@ impl Supervisor {
         }
     }
 
+    /// Emit the child executable a package ran, from the path the process
+    /// passed to `execve`. The path as requested is reported, not the inode
+    /// `/proc/<pid>/exe` points at: `/usr/bin/sh` is a symlink to `bash` on
+    /// most systems, and the report should say what the build script ran.
+    ///
+    /// Called from the `PTRACE_EVENT_EXEC` handler, where the exec has
+    /// certainly happened. A failed `execve` produces no event and no child.
+    fn finish_exec(&mut self, pid: i32) {
+        let pending = self.pending.remove(&pid).unwrap_or_default();
+        let requested = pending
+            .obs
+            .iter()
+            .find(|(kind, _)| *kind == Kind::Exec)
+            .and_then(|(_, path)| path.file_name())
+            .map(|name| name.to_string_lossy().into_owned());
+        let (Some(exe), Some(pkg)) = (requested, self.procs.get(&pid).and_then(|i| i.pkg.clone()))
+        else {
+            return;
+        };
+        self.send(Wire::Child {
+            pkg,
+            exe: exe.into_boxed_str(),
+        });
+    }
+
     fn build_pending(&mut self, pid: i32, regs: &libc::user_regs_struct) -> Pending {
         let nr = regs.orig_rax as i64;
         let mut pending = Pending {
@@ -766,6 +800,19 @@ impl Supervisor {
                 } else {
                     0
                 };
+                if let Some(path) = self.resolve_at(pid, regs.rdi as i32, regs.rsi) {
+                    pending.obs.push((Kind::Probe, path));
+                } else if flags & libc::AT_EMPTY_PATH != 0 {
+                    if let Some(path) = self.fd_path(pid, regs.rdi as i32) {
+                        pending.obs.push((Kind::Probe, path));
+                    }
+                }
+            }
+            // `statx` takes dirfd, path, flags, mask. Modern glibc routes every
+            // `stat` family call through it, so without this branch a current
+            // distribution records no file metadata at all.
+            bpf::SYS_STATX => {
+                let flags = regs.rdx as i32;
                 if let Some(path) = self.resolve_at(pid, regs.rdi as i32, regs.rsi) {
                     pending.obs.push((Kind::Probe, path));
                 } else if flags & libc::AT_EMPTY_PATH != 0 {
@@ -836,12 +883,7 @@ impl Supervisor {
         pending
     }
 
-    fn finish_pending(
-        &mut self,
-        pid: i32,
-        pending: Pending,
-        regs: &libc::user_regs_struct,
-    ) {
+    fn finish_pending(&mut self, pid: i32, pending: Pending, regs: &libc::user_regs_struct) {
         let ret = regs.rax as i64;
         let success = ret >= 0;
         let errno = (-ret) as i32;
@@ -886,18 +928,15 @@ impl Supervisor {
         };
 
         for (kind, path) in pending.obs {
-            if kind == Kind::Exec {
-                if let Some(key) = pkg.clone() {
-                    if let Some(name) = path.file_name() {
-                        self.send(Wire::Child {
-                            pkg: key,
-                            exe: name.to_string_lossy().into_owned().into_boxed_str(),
-                        });
-                    }
-                }
+            // Exec is completed at the ptrace exec event; a leftover entry here
+            // belongs to an exec that failed, which is not a child.
+            if kind == Kind::Exec || kind == Kind::Chdir {
                 continue;
             }
-            if kind == Kind::Chdir {
+            // The shim appends to a log inside a directory named after this
+            // process. That open is instrumentation, and its path would
+            // otherwise carry a pid into the report.
+            if is_instrumentation_path(self.scratch.as_deref(), &path) {
                 continue;
             }
             let arc: Arc<Path> = Arc::from(path);
@@ -956,6 +995,13 @@ impl Supervisor {
 fn classify_open(flags: i32) -> Kind {
     let acc = flags & libc::O_ACCMODE;
     if flags & libc::O_PATH != 0 {
+        return Kind::Probe;
+    }
+    // A directory handle carries no content: `read(2)` on it fails with
+    // `EISDIR` and the entries only arrive through `getdents64`, which is
+    // recorded as `enumerate`. Opening the directory is an existence and
+    // permission question, so it is a probe rather than a read.
+    if flags & libc::O_DIRECTORY != 0 && acc == libc::O_RDONLY {
         return Kind::Probe;
     }
     if acc == libc::O_RDONLY && flags & libc::O_CREAT == 0 {
@@ -1046,7 +1092,7 @@ fn peek_mem(pid: i32, addr: u64, out: &mut [u8]) -> bool {
                 libc::PTRACE_PEEKDATA,
                 pid,
                 word_addr as *mut libc::c_void,
-                0 as *mut libc::c_void,
+                std::ptr::null_mut::<libc::c_void>(),
             )
         };
         if word == -1 && unsafe { *libc::__errno_location() } != 0 {
@@ -1091,7 +1137,7 @@ fn getregs(pid: i32) -> Option<libc::user_regs_struct> {
         libc::ptrace(
             libc::PTRACE_GETREGS,
             pid,
-            0 as *mut libc::c_void,
+            std::ptr::null_mut::<libc::c_void>(),
             regs.as_mut_ptr() as *mut libc::c_void,
         )
     };
@@ -1107,15 +1153,13 @@ fn resume(pid: i32, op: libc::c_uint, sig: libc::c_int) {
         libc::ptrace(
             op,
             pid,
-            0 as *mut libc::c_void,
+            std::ptr::null_mut::<libc::c_void>(),
             sig as *mut libc::c_void,
         );
     }
 }
 
-fn prepare(
-    cfg: &TraceConfig,
-) -> io::Result<(Vec<bpf::SockFilter>, Vec<CString>, Vec<CString>)> {
+fn prepare(cfg: &TraceConfig) -> io::Result<(Vec<bpf::SockFilter>, Vec<CString>, Vec<CString>)> {
     // execve(2) does not search PATH, and the child must not allocate or
     // consult the environment while it is a ptrace tracee. Resolve here.
     let program = resolve_program(&cfg.argv[0])
@@ -1229,8 +1273,8 @@ fn child_main(
         if libc::ptrace(
             libc::PTRACE_TRACEME,
             0,
-            0 as *mut libc::c_void,
-            0 as *mut libc::c_void,
+            std::ptr::null_mut::<libc::c_void>(),
+            std::ptr::null_mut::<libc::c_void>(),
         ) != 0
         {
             libc::_exit(126);
@@ -1238,10 +1282,11 @@ fn child_main(
         libc::kill(libc::getpid(), libc::SIGSTOP);
 
         let mut status: u8 = 1;
-        if cfg.mode != TraceMode::Syscall && bpf::arch_supported() {
-            if bpf::install_filter(program) == 0 {
-                status = 0;
-            }
+        if cfg.mode != TraceMode::Syscall
+            && bpf::arch_supported()
+            && bpf::install_filter(program) == 0
+        {
+            status = 0;
         }
         // Publish the seccomp result *before* stopping, so the parent can
         // read it as soon as the stop arrives.
@@ -1342,4 +1387,39 @@ pub fn looks_sensitive(name: &str) -> bool {
     ];
     let upper = name.to_ascii_uppercase();
     NEEDLES.iter().any(|n| upper.contains(n))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scratch_dir_is_the_env_log_parent() {
+        assert_eq!(
+            scratch_dir(Some(Path::new("/cache/obverse/run-1841/env.log"))).as_deref(),
+            Some(Path::new("/cache/obverse/run-1841"))
+        );
+        assert!(scratch_dir(None).is_none());
+    }
+
+    #[test]
+    fn instrumentation_paths_are_not_observations() {
+        let scratch = Path::new("/cache/obverse/run-1841");
+        assert!(is_instrumentation_path(
+            Some(scratch),
+            Path::new("/cache/obverse/run-1841/env.log")
+        ));
+        assert!(is_instrumentation_path(Some(scratch), scratch));
+        // A sibling directory whose name merely shares the prefix is a
+        // different run and must still be reported.
+        assert!(!is_instrumentation_path(
+            Some(scratch),
+            Path::new("/cache/obverse/run-18410/env.log")
+        ));
+        assert!(!is_instrumentation_path(
+            Some(scratch),
+            Path::new("/home/sifr/project/data/input.txt")
+        ));
+        assert!(!is_instrumentation_path(None, Path::new("/tmp/env.log")));
+    }
 }
