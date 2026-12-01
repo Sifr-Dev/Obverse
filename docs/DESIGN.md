@@ -136,6 +136,10 @@ used.
   there.
 * `getdents64` is a dependency on the directory itself, so the report records
   the directory as `enumerate`, not its entries.
+* `open(O_RDONLY|O_DIRECTORY)` is a `probe`: a directory handle yields no
+  content (`read(2)` on it fails), so only `getdents64` turns its entries into
+  an input. An `openat(dirfd, "x")` against that handle is a normal `read` of
+  the file.
 * `readlink` is recorded as `readlink` on the link path; a subsequent open of
   the link is a separate `read` observation.
 
