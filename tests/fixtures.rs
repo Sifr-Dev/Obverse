@@ -352,8 +352,13 @@ fn obverse_bin() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_obverse"))
 }
 
+/// Each run gets its own build tree. Reusing one makes `cargo build` a no-op
+/// on the second run, and a build that runs nothing observes nothing, so the
+/// cases would silently pass on empty reports.
 fn target_dir(name: &str) -> PathBuf {
-    repo_root().join("target/fixtures").join(name)
+    repo_root()
+        .join("target/fixtures")
+        .join(format!("{name}-{}", std::process::id()))
 }
 
 fn safe_name(dir: &str) -> String {
