@@ -20,7 +20,9 @@ fn target(name: &str) -> PathBuf {
 }
 
 fn report_path(name: &str) -> PathBuf {
-    root().join("target/regressions").join(format!("{name}.json"))
+    root()
+        .join("target/regressions")
+        .join(format!("{name}.json"))
 }
 
 /// Trace `cwd` with `cargo build --offline` and return the exit code.
@@ -36,7 +38,11 @@ fn trace(name: &str, cwd: &PathBuf) -> i32 {
         .env("CARGO_TERM_COLOR", "never")
         .output()
         .expect("spawn obverse trace");
-    assert!(out.is_file(), "trace wrote no report: {}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        out.is_file(),
+        "trace wrote no report: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     output.status.code().unwrap_or(-1)
 }
 
@@ -94,7 +100,10 @@ fn floresta_shape_reports_a_broken_rule() {
             .unwrap_or(false)),
         "expected ../.git/HEAD to be reported broken; findings: {report:#}"
     );
-    assert_eq!(exit, 0, "a warning-level broken rule is not a build failure");
+    assert_eq!(
+        exit, 0,
+        "a warning-level broken rule is not a build failure"
+    );
     assert_eq!(report["build_failed"], false);
 }
 

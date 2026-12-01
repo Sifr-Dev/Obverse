@@ -302,8 +302,7 @@ impl Supervisor {
                 | libc::PTRACE_O_TRACECLONE
                 | libc::PTRACE_O_TRACEEXEC
                 | libc::PTRACE_O_EXITKILL) as libc::c_ulong;
-            let rc2 =
-                unsafe { libc::ptrace(libc::PTRACE_SETOPTIONS, pid, 0, fallback) };
+            let rc2 = unsafe { libc::ptrace(libc::PTRACE_SETOPTIONS, pid, 0, fallback) };
             if rc2 != 0 {
                 unsafe {
                     libc::close(pipe_fds[0]);
@@ -326,13 +325,7 @@ impl Supervisor {
 
         // Read the seccomp setup result the child wrote before its second stop.
         let mut byte = [1u8; 1];
-        let n = unsafe {
-            libc::read(
-                pipe_fds[0],
-                byte.as_mut_ptr() as *mut libc::c_void,
-                1,
-            )
-        };
+        let n = unsafe { libc::read(pipe_fds[0], byte.as_mut_ptr() as *mut libc::c_void, 1) };
         unsafe { libc::close(pipe_fds[0]) };
 
         let seccomp_ok = n == 1 && byte[0] == 0;
@@ -538,11 +531,7 @@ impl Supervisor {
             }
         }
         for (name, loaded) in reported {
-            if let Some((_, pkg)) = self
-                .pid_pkg
-                .iter()
-                .find(|(_, p)| p.display_name() == name)
-            {
+            if let Some((_, pkg)) = self.pid_pkg.iter().find(|(_, p)| p.display_name() == name) {
                 let key = pkg.clone();
                 if loaded {
                     self.stats.shim_loaded.fetch_add(1, Ordering::Relaxed);
@@ -836,12 +825,7 @@ impl Supervisor {
         pending
     }
 
-    fn finish_pending(
-        &mut self,
-        pid: i32,
-        pending: Pending,
-        regs: &libc::user_regs_struct,
-    ) {
+    fn finish_pending(&mut self, pid: i32, pending: Pending, regs: &libc::user_regs_struct) {
         let ret = regs.rax as i64;
         let success = ret >= 0;
         let errno = (-ret) as i32;
@@ -1104,18 +1088,11 @@ fn getregs(pid: i32) -> Option<libc::user_regs_struct> {
 
 fn resume(pid: i32, op: libc::c_uint, sig: libc::c_int) {
     unsafe {
-        libc::ptrace(
-            op,
-            pid,
-            0 as *mut libc::c_void,
-            sig as *mut libc::c_void,
-        );
+        libc::ptrace(op, pid, 0 as *mut libc::c_void, sig as *mut libc::c_void);
     }
 }
 
-fn prepare(
-    cfg: &TraceConfig,
-) -> io::Result<(Vec<bpf::SockFilter>, Vec<CString>, Vec<CString>)> {
+fn prepare(cfg: &TraceConfig) -> io::Result<(Vec<bpf::SockFilter>, Vec<CString>, Vec<CString>)> {
     // execve(2) does not search PATH, and the child must not allocate or
     // consult the environment while it is a ptrace tracee. Resolve here.
     let program = resolve_program(&cfg.argv[0])
