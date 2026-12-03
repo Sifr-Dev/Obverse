@@ -1,4 +1,5 @@
 # Verification
+**English** | [العربية](ar/VERIFICATION.md)
 
 This document states what is tested, how it is tested, and what the result is
 allowed to claim.
