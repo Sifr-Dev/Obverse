@@ -1418,7 +1418,7 @@ mod tests {
         ));
         assert!(!is_instrumentation_path(
             Some(scratch),
-            Path::new("/home/sifr/project/data/input.txt")
+            Path::new("/tmp/project/data/input.txt")
         ));
         assert!(!is_instrumentation_path(None, Path::new("/tmp/env.log")));
     }

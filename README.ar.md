@@ -83,9 +83,9 @@ obverse doctor
   host: linux x86_64 (glibc, kernel 7.3.6-zen1-1-zen)
   yama ptrace_scope: 1 (0 or 1 required for the supervisor)
   seccomp actions: kill_process kill_thread trap errno user_notif trace log allow
-  env shim: /home/sifr/.cache/obverse/shim/libobverse_envshim-ba4fb7c63ae60a90.so
+  env shim: ~/.cache/obverse/shim/libobverse_envshim-ba4fb7c63ae60a90.so
   cgroup memory limit: unavailable
-   Compiling read-one v0.1.0 (/home/sifr/Workspaces/sifr/repos/Obverse/fixtures/cases/read_one)
+   Compiling read-one v0.1.0 ($HOME/repos/Obverse/fixtures/cases/read_one)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.22s
 obverse: traced `cargo build --offline` (mode seccomp, env full, 3053 events, 61 processes, 1 packages)
   read-one                        23 inputs (9 probes),   0 env names, children: [-]
