@@ -14,7 +14,7 @@ readme = "README.md"
 exclude = ["fixtures/**", "reports/**"]
 
 [dependencies]
-libc = ">=0.2.186, <0.3.0"
+libc = "^0.2.190"
 serde = { version = "^1.0.228", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
