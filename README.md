@@ -195,35 +195,12 @@ run when tracing does not start.
   content. Arrays are sorted by content, so the same build serialises to the
   same bytes and digest on the same platform.
 
-## Limits
-
-Obverse is a development aid, not a security boundary.
-
-* Linux x86_64 glibc only. The syscall table and seccomp architecture check are
-  x86_64-specific.
-* Static or statically linked build scripts, non-glibc libcs, `LD_PRELOAD`
-  stripping and setuid binaries make environment coverage unavailable. Rules
-  are then `unknown`, not "excess".
-* A file read through `io_uring`, `sendfile` or `splice` is attributed to its
-  open, not to the transfer.
-* A build script can deliberately evade observation with raw system calls,
-  ptrace detection, or by closing the environment log.
-* Paths are reported as the process used them. Hard links and bind mounts are
-  not canonicalised to one inode.
-* `verify` needs an offline-buildable package. It copies source but not
-  `target`, and it does not fetch dependencies.
-* The trace report records the command line, which can contain sensitive
-  arguments.
-
-The full boundary is in [docs/LIMITS.md](docs/LIMITS.md).
-
 ## Documentation
 
 * [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): observation model, attribution,
   reconciliation and report format.
 * [docs/VERIFICATION.md](docs/VERIFICATION.md): test layers, regression models,
   the mutation matrix and a worked end-to-end example.
-* [docs/LIMITS.md](docs/LIMITS.md): platform, coverage and semantic limits.
 * [docs/ar/](docs/ar/): Arabic editions of the three documents, one page per
   English page.
 
@@ -232,4 +209,3 @@ The full boundary is in [docs/LIMITS.md](docs/LIMITS.md).
 ## License
 
 MIT, see [LICENSE](LICENSE). Copyright (c) 2026 Mohamed Salahy.
-

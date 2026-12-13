@@ -205,17 +205,6 @@ The observations are identical between the two runs. The contract is not: the
 first run leaves the read uncovered, the second covers it. That is the whole
 product.
 
-## What the suite does not prove
-
-* It does not prove that every possible build script is observed correctly. The
-  fixture set is a sample of behaviours, not an exhaustive model of Linux.
-* It does not prove that a package's build is reproducible, hermetic or safe.
-* It does not validate the upstream projects named in the regression models.
-* It does not prove that an `excess` rule is wrong. A rule can be correct for a
-  platform or feature configuration that the run did not exercise.
-* It does not make a build script trustworthy. A script can evade observation
-  deliberately. See [LIMITS.md](LIMITS.md).
-
 ## Current results
 
 The commands above were run on the development host with `obverse` built by
