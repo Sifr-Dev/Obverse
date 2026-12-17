@@ -208,4 +208,4 @@ run when tracing does not start.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Copyright (c) 2026 Mohamed Salahy.
+MIT, see [LICENSE](LICENSE). Copyright (c) 2026 Mohamed Salahi.
