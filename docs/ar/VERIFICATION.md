@@ -148,7 +148,7 @@ obverse check --report report.json --from-target-dir target
 ```
 
 ```text
-   Compiling demo v0.1.0 (/tmp/opencode/obverse-demo-docs/demo)
+   Compiling demo v0.1.0 (/tmp/obverse/obverse-demo-docs/demo)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.23s
 obverse: traced `cargo build --offline` (mode seccomp, env full, 3400 events, 73 processes, 1 packages)
   demo                            23 inputs (9 probes),   0 env names, children: [-]
@@ -158,7 +158,7 @@ obverse check: 1 package(s), 1 missing, 0 excess, 0 broken, 0 unknown
   suppressed: 14 system paths, 0 toolchain/registry paths, 7 self-generated paths (not reported as missing rules)
 
   demo [needs_attention]  23 inputs, 0 covered, 0 rules
-    error  missing  /tmp/opencode/obverse-demo-docs/demo/data/input.txt: file content was read; path was touched
+    error  missing  /tmp/obverse/obverse-demo-docs/demo/data/input.txt: file content was read; path was touched
            suggestion: cargo::rerun-if-changed=data/input.txt
 
   verdict: needs_attention (digest e2504624cc8048f4)
@@ -180,7 +180,7 @@ obverse check --report report-declared.json --from-target-dir target
 ```
 
 ```text
-   Compiling demo v0.1.0 (/tmp/opencode/obverse-demo-docs/demo)
+   Compiling demo v0.1.0 (/tmp/obverse/obverse-demo-docs/demo)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.23s
 obverse: traced `cargo build --offline` (mode seccomp, env full, 3358 events, 68 processes, 1 packages)
   demo                            23 inputs (9 probes),   0 env names, children: [-]
